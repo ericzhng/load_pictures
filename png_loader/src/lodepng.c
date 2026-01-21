@@ -1,3 +1,5 @@
+#include "lodepng.h"
+
 #include <limits.h> /* LONG_MAX */
 #include <stdio.h>  /* file handling */
 #include <stdlib.h> /* allocations */

@@ -9,9 +9,18 @@
 #include "process_image.h" // For Image struct
 
 #include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_WIN32
+#include <GLFW/glfw3native.h>
 
 #include <cmath>
 #include <iostream>
+#include <string>
+
+// Windows-specific includes for file dialog
+#ifdef _WIN32
+#include <windows.h>
+#include <commdlg.h>
+#endif
 
 // Global variables for image and texture
 Image g_image = {nullptr, 0, 0};
@@ -46,6 +55,18 @@ const char *fragmentShaderSource = R"(
         FragColor = texture(ourTexture, TexCoord);
     }
 )";
+
+// Forward declarations
+void updateTexture();
+void loadImage(const char *path);
+void applyEffect(const char *effect);
+void rotateLeft();
+void rotateRight();
+void rotate180();
+void flipHorizontal();
+void flipVertical();
+void zoomImage(int scale);
+void cropImage(int x, int y, int w, int h);
 
 // Utility function for compiling and linking shaders
 GLuint createShaderProgram(const char *vertexSource,
@@ -89,17 +110,35 @@ GLuint createShaderProgram(const char *vertexSource,
               << infoLog << std::endl;
   }
 
-  glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-  if (!success) {
-    glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-    std::cerr << "ERROR::SHADER::PROGRAM::LINKING_FAILED\n"
-              << infoLog << std::endl;
-  }
-
   glDeleteShader(vertexShader);
   glDeleteShader(fragmentShader);
 
   return shaderProgram;
+}
+
+// Function to open file dialog and return selected file path
+std::string openFileDialog(GLFWwindow* window) {
+#ifdef _WIN32
+  OPENFILENAMEA ofn;
+  char szFile[260] = {0};
+
+  ZeroMemory(&ofn, sizeof(ofn));
+  ofn.lStructSize = sizeof(ofn);
+  ofn.hwndOwner = glfwGetWin32Window(window);
+  ofn.lpstrFile = szFile;
+  ofn.nMaxFile = sizeof(szFile);
+  ofn.lpstrFilter = "Image Files\0*.PNG;*.JPG;*.JPEG;*.BMP\0All Files\0*.*\0";
+  ofn.nFilterIndex = 1;
+  ofn.lpstrFileTitle = NULL;
+  ofn.nMaxFileTitle = 0;
+  ofn.lpstrInitialDir = NULL;
+  ofn.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR;
+
+  if (GetOpenFileNameA(&ofn) == TRUE) {
+    return std::string(ofn.lpstrFile);
+  }
+#endif
+  return "";
 }
 
 // Function to load an image and create an OpenGL texture
@@ -188,16 +227,107 @@ void applyEffect(const char *effectName) {
       // Replace original image data and update texture
       Delete_Image(&g_image);
       g_image = dest_image;
-    }
-    // Update OpenGL texture
-    if (g_textureID != 0) {
-      glBindTexture(GL_TEXTURE_2D, g_textureID);
-      glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, g_image.w, g_image.h, GL_RGBA,
-                      GL_UNSIGNED_BYTE, g_image.img);
-      glGenerateMipmap(GL_TEXTURE_2D);
+      updateTexture();
     }
   } else {
     std::cout << "No image loaded to apply effect." << std::endl;
+  }
+}
+
+// Helper function to update texture after image transformation
+void updateTexture() {
+  if (g_textureID != 0) {
+    glDeleteTextures(1, &g_textureID);
+  }
+
+  glGenTextures(1, &g_textureID);
+  glBindTexture(GL_TEXTURE_2D, g_textureID);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, g_image.w, g_image.h, 0, GL_RGBA,
+               GL_UNSIGNED_BYTE, g_image.img);
+  glGenerateMipmap(GL_TEXTURE_2D);
+}
+
+// Transform operations
+void rotateLeft() {
+  if (g_image.img) {
+    Image dest_image = {nullptr, 0, 0};
+    Rotate_Left(&g_image, &dest_image);
+    Delete_Image(&g_image);
+    g_image = dest_image;
+    updateTexture();
+  }
+}
+
+void rotateRight() {
+  if (g_image.img) {
+    Image dest_image = {nullptr, 0, 0};
+    Rotate_Right(&g_image, &dest_image);
+    Delete_Image(&g_image);
+    g_image = dest_image;
+    updateTexture();
+  }
+}
+
+void rotate180() {
+  if (g_image.img) {
+    Image dest_image = {nullptr, 0, 0};
+    Rotate_180(&g_image, &dest_image);
+    Delete_Image(&g_image);
+    g_image = dest_image;
+    updateTexture();
+  }
+}
+
+void flipHorizontal() {
+  if (g_image.img) {
+    Image dest_image = {nullptr, 0, 0};
+    Flip_Horizontal(&g_image, &dest_image);
+    Delete_Image(&g_image);
+    g_image = dest_image;
+    updateTexture();
+  }
+}
+
+void flipVertical() {
+  if (g_image.img) {
+    Image dest_image = {nullptr, 0, 0};
+    Flip_Vertical(&g_image, &dest_image);
+    Delete_Image(&g_image);
+    g_image = dest_image;
+    updateTexture();
+  }
+}
+
+void zoomImage(int scale) {
+  if (g_image.img && scale > 0 && scale <= 10) {
+    // Zoom_Image modifies the Image struct in place
+    // It frees the old buffer and creates a new one
+    Zoom_Image(&g_image, scale);
+    if (g_image.img) {
+      updateTexture();
+    } else {
+      std::cout << "Error: Zoom operation failed" << std::endl;
+    }
+  }
+}
+
+void cropImage(int x, int y, int w, int h) {
+  if (g_image.img && w > 0 && h > 0 &&
+      x >= 0 && y >= 0 &&
+      x + w <= (int)g_image.w && y + h <= (int)g_image.h) {
+    Image dest_image = {nullptr, 0, 0};
+    Crop_Image(&g_image, &dest_image, x, y, w, h);
+    if (dest_image.img) {
+      Delete_Image(&g_image);
+      g_image = dest_image;
+      updateTexture();
+    } else {
+      std::cout << "Error: Crop operation failed" << std::endl;
+    }
   }
 }
 
@@ -231,6 +361,7 @@ int main(int argc, char **argv) {
 
   if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
     std::cout << "Failed to initialize GLAD" << std::endl;
+    glfwTerminate();
     return -1;
   }
 
@@ -285,7 +416,11 @@ int main(int argc, char **argv) {
 
   // Our state
   ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
-  static char image_path[256] = "test.png"; // Placeholder for image path
+  std::string current_image_path;
+
+  // Crop state
+  static int crop_x = 0, crop_y = 0, crop_w = 100, crop_h = 100;
+  static int zoom_scale = 2;
 
   while (!glfwWindowShouldClose(window)) {
     processInput(window);
@@ -295,46 +430,118 @@ int main(int argc, char **argv) {
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
-    {
-      ImGui::Begin("Image Operations");
-
-      ImGui::InputText("Image Path", image_path, IM_ARRAYSIZE(image_path));
-      if (ImGui::Button("Load Image")) {
-        loadImage(image_path);
-      }
-      if (ImGui::Button("Grayscale")) {
-        applyEffect("Grayscale");
-      }
-      if (ImGui::Button("Sepia")) {
-        applyEffect("Sepia");
-      }
-
-      // Display image if loaded
-      if (g_textureID != 0) {
-        ImGui::Image((void *)(intptr_t)g_textureID,
-                     ImVec2((float)g_image.w, (float)g_image.h));
-      }
-
-      ImGui::End();
-    }
-
-    // Rendering
-    ImGui::Render();
+    // Render the image in the background first (before ImGui)
     int display_w, display_h;
     glfwGetFramebufferSize(window, &display_w, &display_h);
     glViewport(0, 0, display_w, display_h);
     glClearColor(clear_color.x * clear_color.w, clear_color.y * clear_color.w,
                  clear_color.z * clear_color.w, clear_color.w);
     glClear(GL_COLOR_BUFFER_BIT);
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
-    // Render the image
+    // Render the image using OpenGL (underneath ImGui)
     if (g_textureID != 0) {
       glUseProgram(g_shaderProgram);
       glBindTexture(GL_TEXTURE_2D, g_textureID);
       glBindVertexArray(VAO);
       glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
+
+    // Create UI window on top
+    {
+      ImGui::SetNextWindowPos(ImVec2(10, 10), ImGuiCond_FirstUseEver);
+      ImGui::SetNextWindowSize(ImVec2(300, 0), ImGuiCond_FirstUseEver);
+      ImGui::Begin("Image Operations", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+
+      ImGui::Text("Image Loader");
+      ImGui::Separator();
+
+      if (ImGui::Button("Browse Image...", ImVec2(280, 0))) {
+        std::string selected_path = openFileDialog(window);
+        if (!selected_path.empty()) {
+          current_image_path = selected_path;
+          loadImage(current_image_path.c_str());
+        }
+      }
+
+      if (!current_image_path.empty()) {
+        ImGui::Text("File: %s", current_image_path.c_str());
+      }
+
+      if (g_textureID != 0) {
+        ImGui::Text("Size: %dx%d", g_image.w, g_image.h);
+      }
+
+      ImGui::Separator();
+      ImGui::Text("Effects:");
+
+      if (ImGui::Button("Grayscale", ImVec2(135, 0))) {
+        applyEffect("Grayscale");
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Sepia", ImVec2(135, 0))) {
+        applyEffect("Sepia");
+      }
+
+      ImGui::Separator();
+      ImGui::Text("Rotate:");
+
+      if (ImGui::Button("Left 90°", ImVec2(90, 0))) {
+        rotateLeft();
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Right 90°", ImVec2(90, 0))) {
+        rotateRight();
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("180°", ImVec2(90, 0))) {
+        rotate180();
+      }
+
+      ImGui::Separator();
+      ImGui::Text("Flip:");
+
+      if (ImGui::Button("Horizontal", ImVec2(135, 0))) {
+        flipHorizontal();
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Vertical", ImVec2(135, 0))) {
+        flipVertical();
+      }
+
+      ImGui::Separator();
+      ImGui::Text("Zoom:");
+
+      ImGui::SliderInt("Scale", &zoom_scale, 1, 10);
+      if (ImGui::Button("Apply Zoom", ImVec2(280, 0))) {
+        zoomImage(zoom_scale);
+      }
+
+      ImGui::Separator();
+      ImGui::Text("Crop:");
+
+      if (g_textureID != 0) {
+        ImGui::Text("Image: %dx%d", g_image.w, g_image.h);
+        ImGui::SliderInt("X", &crop_x, 0, (int)g_image.w - 1);
+        ImGui::SliderInt("Y", &crop_y, 0, (int)g_image.h - 1);
+        ImGui::SliderInt("Width", &crop_w, 1, (int)g_image.w - crop_x);
+        ImGui::SliderInt("Height", &crop_h, 1, (int)g_image.h - crop_y);
+
+        if (ImGui::Button("Apply Crop", ImVec2(280, 0))) {
+          cropImage(crop_x, crop_y, crop_w, crop_h);
+          // Reset crop values after cropping to match new image dimensions
+          crop_x = 0;
+          crop_y = 0;
+          crop_w = (int)g_image.w > 100 ? 100 : (int)g_image.w;
+          crop_h = (int)g_image.h > 100 ? 100 : (int)g_image.h;
+        }
+      }
+
+      ImGui::End();
+    }
+
+    // Rendering ImGui on top
+    ImGui::Render();
+    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 
     glfwSwapBuffers(window);
     glfwPollEvents();

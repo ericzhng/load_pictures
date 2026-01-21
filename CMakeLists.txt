@@ -1,7 +1,6 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-project(ImageLoader)
 project(ImageLoader
 		DESCRIPTION "Load Image"
 		LANGUAGES CXX)
@@ -9,6 +8,11 @@ project(ImageLoader
 # 1. Set C++ Standard
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Fix MSVC runtime library to use MultiThreadedDLL (MD) for all configurations
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+endif()
 
 set(UTILITY_INCLUDE_DIR "${PROJECT_SOURCE_DIR}/png_loader/include")
 

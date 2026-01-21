@@ -171,8 +171,12 @@ void Rotate_Right(Image *Source, Image *Dest) {
     }
 }
 
-// Need Fix, Has Bug
 void Mix_Image(Image *BG, Image *FG, int x, int y) {
+    // Bounds checking
+    if (x < 0 || y < 0 || x + (int)FG->w > (int)BG->w || y + (int)FG->h > (int)BG->h) {
+        return; // FG image doesn't fit in BG at given position
+    }
+
     int i, j, w_BG = BG->w, w_FG = FG->w, h_FG = FG->h;
     Image_Data img1 = BG->img + w_BG * 4 * y + x * 4, img2 = FG->img;
     unsigned char tmp;
@@ -203,6 +207,11 @@ void Mix_Image(Image *BG, Image *FG, int x, int y) {
 }
 
 void Mix_Image_NoBG(Image *BG, Image *FG, int x, int y) {
+    // Bounds checking
+    if (x < 0 || y < 0 || x + (int)FG->w > (int)BG->w || y + (int)FG->h > (int)BG->h) {
+        return; // FG image doesn't fit in BG at given position
+    }
+
     int i, j, w_BG = BG->w, w_FG = FG->w, h_FG = FG->h;
     Image_Data img1 = BG->img + w_BG * 4 * y + x * 4, img2 = FG->img;
     for (i = 0; i < h_FG; i++) {
@@ -220,6 +229,11 @@ void Mix_Image_NoBG(Image *BG, Image *FG, int x, int y) {
 
 void Mix_Image_Color(Image *BG, Image *FG, int x, int y,
                      unsigned char color[]) {
+    // Bounds checking
+    if (x < 0 || y < 0 || x + (int)FG->w > (int)BG->w || y + (int)FG->h > (int)BG->h) {
+        return; // FG image doesn't fit in BG at given position
+    }
+
     int i, j, w_BG = BG->w, w_FG = FG->w, h_FG = FG->h;
     Image_Data img1 = BG->img + w_BG * 4 * y + x * 4, img2 = FG->img;
     unsigned char tmp;
@@ -254,6 +268,11 @@ void Mix_Image_Color(Image *BG, Image *FG, int x, int y,
 
 void Mix_Image_Color_NoBG(Image *BG, Image *FG, int x, int y,
                           unsigned char color[]) {
+    // Bounds checking
+    if (x < 0 || y < 0 || x + (int)FG->w > (int)BG->w || y + (int)FG->h > (int)BG->h) {
+        return; // FG image doesn't fit in BG at given position
+    }
+
     int i, j, w_BG = BG->w, w_FG = FG->w, h_FG = FG->h;
     Image_Data img1 = BG->img + w_BG * 4 * y + x * 4, img2 = FG->img;
     unsigned char color_0 = color[0], color_1 = color[1], color_2 = color[2],

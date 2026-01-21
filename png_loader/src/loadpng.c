@@ -50,11 +50,22 @@ void Swap_Image(unsigned char *img, unsigned w, unsigned h) {
 
 void Load_Png(unsigned char **img, unsigned *w, unsigned *h,
               const char *filename) {
-  lodepng_decode_file(img, w, h, filename, LCT_RGBA, 8);
+  unsigned error = lodepng_decode_file(img, w, h, filename, LCT_RGBA, 8);
+  if (error) {
+    *img = NULL;
+    *w = 0;
+    *h = 0;
+  }
 }
 
 void Load_Png_Swap(unsigned char **img, unsigned *w, unsigned *h,
                    const char *filename) {
-  lodepng_decode_file(img, w, h, filename, LCT_RGBA, 8);
-  Swap_Image(*img, *w, *h);
+  unsigned error = lodepng_decode_file(img, w, h, filename, LCT_RGBA, 8);
+  if (error) {
+    *img = NULL;
+    *w = 0;
+    *h = 0;
+  } else {
+    Swap_Image(*img, *w, *h);
+  }
 }
