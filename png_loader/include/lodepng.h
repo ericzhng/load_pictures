@@ -994,6 +994,6 @@ unsigned compress(std::vector<unsigned char>& out, const std::vector<unsigned ch
 } /* namespace lodepng */
 #endif /*LODEPNG_COMPILE_CPP*/
 
-#include "lodepng.c"
+
 
 #endif /*LODEPNG_H inclusion guard*/

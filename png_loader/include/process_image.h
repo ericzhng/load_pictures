@@ -3,6 +3,10 @@
 
 #include <stdlib.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef unsigned char *Image_Data;
 
 typedef struct Image {
@@ -28,6 +32,8 @@ void Mix_Image_Color_NoBG(Image *BG, Image *FG, int x, int y, unsigned char colo
 void Zoom_Image(Image *Img, int Scale);
 void Blur_Image(Image *Src, Image *Dst, int Radius);
 
-#include "process_image.c"
+#ifdef __cplusplus
+}
+#endif
 
 #endif

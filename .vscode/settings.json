@@ -1,0 +1,7 @@
+{
+    "cmake.cmakePath": "C:\\Software\\CMake\\bin\\cmake.exe",
+    "cmake.environment": {
+        "PATH": "C:\\Software\\CMake\\bin:${env:PATH}"
+    },
+    "geminicodeassist.agentYoloMode": true 
+}
